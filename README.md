@@ -2,7 +2,7 @@
 
 C++ multi-object tracker for Waymo Open Dataset lidar. It tracks the cars, pedestrians and cyclists in CasA's 3D detections, keeps each object's ID through missed detections, predicts each track 3 s ahead, and streams the scene to Lichtblick.
 
-![Tracking through a turn](docs/media/turn.gif)
+![Tracking on Waymo lidar](docs/media/turn.gif)
 
 ## Results
 
