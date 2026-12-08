@@ -1,30 +1,26 @@
 SEGMENT ?= 10203656353524179475_7625_000_7645_000
-DATA    ?= $(HOME)/waymo-data
-PYTHON  ?= $(HOME)/venvs/tracker/bin/python
+DATA    ?= data
+OUT     ?= out
+PYTHON  ?= .venv/bin/python
+# Matches binaryDir in CMakePresets.json.
+BUILD   ?= build/release
 LOG     ?= $(DATA)/staged/$(SEGMENT).mcap
 DETECTIONS ?= $(DATA)/casa/data/waymo/detections/val/result.pkl
-TRACKS  ?= tracks.csv
-MCAP    ?= demo.mcap
+TRACKS  ?= $(OUT)/tracks.csv
+MCAP    ?= $(OUT)/demo.mcap
 PORT    ?= 8765
 
-RUFF       ?= $(dir $(shell command -v $(PYTHON)))ruff
-CLANG_TIDY ?= $(firstword $(wildcard \
-  $(HOME)/.vscode/extensions/ms-vscode.cpptools-*/LLVM/bin/clang-tidy) \
-  clang-tidy)
+RUFF       ?= .venv/bin/ruff
+CLANG_TIDY ?= clang-tidy
 CPP_FILES  := $(wildcard src/*.cpp src/*.hpp tests/*.cpp tests/*.hpp)
-SIMD_MACROS := MMX SSE SSE2 SSE3 SSSE3 SSE4_1 SSE4_2 PCLMUL AVX AVX2
-TIDY_FLAGS := --quiet -p build \
-  --extra-arg=-isysroot$(shell xcrun --show-sdk-path) \
-  --extra-arg=-resource-dir=$(shell clang -print-resource-dir) \
-  --extra-arg=-DEIGEN_DONT_VECTORIZE \
-  --extra-arg=-isystem/usr/local/include \
-  $(foreach m,$(SIMD_MACROS),--extra-arg=-U__$(m)__)
+TIDY_FLAGS := --quiet -p $(BUILD)
 RUFF_FLAGS := --line-length 80 --select E,F,W,I,N,UP,B \
   --extend-exclude eval/generated
 
-.PHONY: help build test check stage live run record official clean
+.PHONY: help setup build test check stage live run record official clean
 
 help:
+	@echo "make setup     install the Python packages, fetch the C++ libraries"
 	@echo "make build     compile the tracker and the tests"
 	@echo "make test      build, then run the tests"
 	@echo "make check     clang-format, clang-tidy, ruff and one-line headers"
@@ -35,14 +31,21 @@ help:
 	@echo "make official  Waymo's evaluator on $(TRACKS) (needs Docker)"
 	@echo "make clean     remove compiled objects, keep fetched dependencies"
 
-build/CMakeCache.txt:
-	cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+setup:
+	uv sync --locked
+	cmake --preset release -B $(BUILD)
 
-build: build/CMakeCache.txt
-	cmake --build build -j2
+$(BUILD)/CMakeCache.txt:
+	$(MAKE) setup
+
+build: $(BUILD)/CMakeCache.txt
+	cmake --build $(BUILD)
+
+$(OUT):
+	mkdir -p $@
 
 test: build stage/tracker_pb2.py
-	./build/tracker_tests
+	$(BUILD)/tracker_tests
 
 check: build
 	clang-format --dry-run --Werror $(CPP_FILES) eval/*.cc
@@ -66,17 +69,17 @@ $(LOG): stage/tracker_pb2.py
 stage: $(LOG)
 
 live: build $(LOG)
-	./build/tracker --segment $(LOG) --live $(PORT)
+	$(BUILD)/tracker --segment $(LOG) --live $(PORT)
 
-run: build $(LOG)
-	./build/tracker --segment $(LOG) --export $(TRACKS)
+run: build $(LOG) | $(OUT)
+	$(BUILD)/tracker --segment $(LOG) --export $(TRACKS)
 
-record: build $(LOG)
-	./build/tracker --segment $(LOG) --live $(PORT) --record $(MCAP)
+record: build $(LOG) | $(OUT)
+	$(BUILD)/tracker --segment $(LOG) --live $(PORT) --record $(MCAP)
 
 official:
 	PYTHON=$(PYTHON) PARQUET_ROOT=$(DATA)/parquet \
 	  eval/run_official.sh $(SEGMENT) $(TRACKS)
 
 clean:
-	cmake --build build --target clean
+	cmake --build $(BUILD) --target clean

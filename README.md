@@ -34,9 +34,10 @@ Each confirmed track's motion model is run 3 s ahead in 0.1 s steps and drawn as
 
 ## Build
 
-macOS on Intel. Homebrew `cmake`, `protobuf`, `zstd`, `lz4`; Python `pyarrow`, `numpy`, `pandas`, `protobuf`, `mcap-protobuf-support`; Docker for the evaluator. Data in `~/waymo-data`: Waymo v2 Parquet and CasA's `result.pkl` from [3D-Multi-Object-Tracker](https://github.com/hailanyi/3D-Multi-Object-Tracker).
+Ubuntu 26.04 with `clang`, `clang-format`, `clang-tidy`, `cmake`, `ninja-build`, `protobuf-compiler`, `libprotobuf-dev`, `libzstd-dev`, `liblz4-dev` and [uv](https://docs.astral.sh/uv/); Docker for the evaluator. Data in `data/`: Waymo v2 Parquet and CasA's `result.pkl` from [3D-Multi-Object-Tracker](https://github.com/hailanyi/3D-Multi-Object-Tracker).
 
 ```
+make setup      # Python packages and C++ libraries
 make build
 make test       # unit tests
 make check      # clang-format, clang-tidy, ruff
@@ -47,9 +48,9 @@ make check      # clang-format, clang-tidy, ruff
 ```
 make stage      # stage a segment and its CasA boxes
 make live       # track live; open ws://127.0.0.1:8765 in Lichtblick
-make record     # track live and write demo.mcap
-make run        # track at full speed and write tracks.csv
-make official   # score tracks.csv with Waymo's evaluator
+make record     # track live and write out/demo.mcap
+make run        # track at full speed and write out/tracks.csv
+make official   # score out/tracks.csv with Waymo's evaluator
 ```
 
 `SEGMENT=<name>` picks the segment. `viz/lichtblick_layout.json` is the Lichtblick layout.
