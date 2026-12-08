@@ -22,7 +22,8 @@ TEST_CASE("wait_for_subscriptions with count zero", "[subscriptions]") {
 }
 
 TEST_CASE("subscription wait times out with no client", "[subscriptions]") {
-  SceneOptions options{.live_port = kTestLivePort};
+  SceneOptions options;
+  options.live_port = kTestLivePort;
   Scene scene(options, kSceneTestNoise);
   const auto start = std::chrono::steady_clock::now();
   REQUIRE_FALSE(scene.wait_for_subscriptions(1, std::chrono::milliseconds(50)));

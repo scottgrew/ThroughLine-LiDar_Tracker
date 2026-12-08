@@ -1,0 +1,7 @@
+/.venv/
+/build/
+/data/
+/out/
+__pycache__/
+/stage/tracker_pb2.py
+/eval/generated/
