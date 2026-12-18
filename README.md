@@ -14,6 +14,8 @@ MOTA from Waymo's evaluator (LEVEL_2) on CasA's published detections:
 | junction at walking pace | 0.54 | 0.57 |
 | slow turn, 21 km/h | 0.71 | 0.34 |
 
+A frame takes 3 to 5 ms at the median and under 12 ms at the 99th percentile across the three scenes; scans arrive every 100 ms.
+
 ## Method
 
 ### Motion model
@@ -61,6 +63,7 @@ make official   # score out/tracks.csv with Waymo's evaluator
 src/     tracker, filter, scene output and log reader
 stage/   Waymo and CasA input to MCAP
 eval/    Waymo's evaluator in Docker
+proto/   message format of the staged log
 tests/   unit tests (Catch2)
 viz/     Lichtblick layout
 ```
