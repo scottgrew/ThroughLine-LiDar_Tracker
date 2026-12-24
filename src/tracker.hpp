@@ -30,8 +30,8 @@ struct Assignment {
   std::vector<int> unmatched_columns;
 };
 
-// Minimum-cost matching of rows to columns over the pairs whose cost is
-// within the gate, with as many pairs as possible.
+// Matches rows to columns closest pair first, over the pairs whose cost is
+// within the gate; each row and column is used at most once.
 Assignment assign(const Eigen::MatrixXd& cost, double gate);
 
 // Owns the track list, held in the world frame, and decides frame by

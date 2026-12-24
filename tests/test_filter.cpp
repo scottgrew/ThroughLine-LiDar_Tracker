@@ -1,6 +1,6 @@
 // Checks the filter's reported covariance against its real error using
 // NEES, the squared error in units of the filter's own covariance, and its
-// motion, forecast, priors and heading against hand-worked values.
+// motion, forecast, start doubt and heading against hand-worked values.
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -34,7 +34,7 @@ Box measured_box(const TruthMotion& truth, double x_noise, double y_noise) {
 std::vector<double> nees_per_step_for_seed(std::uint64_t seed) {
   std::mt19937_64 generator(seed);
   std::normal_distribution<double> acceleration_draw(
-      0.0, kVehiclePrior.acceleration_sigma);
+      0.0, kTestNoise.acceleration_sigma);
   std::normal_distribution<double> position_measurement_noise(
       0.0, kTestNoise.sigma_measurement_position);
 
@@ -73,7 +73,7 @@ TrackState make_moving_vehicle_state() {
   state.mean << 0.0, 0.0, 10.0, 3.0;
   state.covariance = StateMatrix::Identity();
   state.time_micros = 0;
-  state.acceleration_sigma = kVehiclePrior.acceleration_sigma;
+  state.acceleration_sigma = kTestNoise.acceleration_sigma;
   return state;
 }
 
@@ -139,7 +139,7 @@ TEST_CASE("forecast mean is speed times horizon on a straight path") {
   state.mean << 0.0, 0.0, 10.0, 0.0;
   state.covariance = StateMatrix::Identity();
   state.time_micros = 0;
-  state.acceleration_sigma = kVehiclePrior.acceleration_sigma;
+  state.acceleration_sigma = kTestNoise.acceleration_sigma;
   const TrackState horizon = forecast(state);
   constexpr double kHorizonSeconds =
       static_cast<double>(kForecastHorizonMicros) /
@@ -156,9 +156,9 @@ TEST_CASE("forecast matches stepped advance") {
   REQUIRE(from_forecast.covariance == stepped.covariance);
 }
 
-TEST_CASE("vehicle prior speed variance comes from FilterNoise::priors") {
+TEST_CASE("start speed variance comes from FilterNoise") {
   FilterNoise noise = kTestNoise;
-  noise.priors[class_index(ObjectClass::Vehicle)].speed_sigma = 7.5;
+  noise.start_speed_sigma = 7.5;
   const MotionFilter filter(noise);
   const Detection detection{.object_class = ObjectClass::Vehicle,
                             .box = {.center_x = 1.0,

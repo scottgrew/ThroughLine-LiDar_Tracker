@@ -35,16 +35,6 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(cli11)
 
-FetchContent_Declare(
-  dlib
-  GIT_REPOSITORY https://github.com/davisking/dlib.git
-  GIT_TAG v19.24.6
-)
-FetchContent_Populate(dlib)
-add_library(dlib_headers INTERFACE)
-target_include_directories(dlib_headers INTERFACE ${dlib_SOURCE_DIR})
-target_compile_definitions(dlib_headers INTERFACE DLIB_NO_GUI_SUPPORT)
-
 # The MCAP reader is header-only; log.cpp compiles its implementation.
 FetchContent_Declare(
   mcap
@@ -101,7 +91,7 @@ protobuf_generate(TARGET tracker_proto IMPORT_DIRS proto
 
 add_library(tracker_core src/filter.cpp src/tracker.cpp)
 target_include_directories(tracker_core PUBLIC src)
-target_link_libraries(tracker_core PUBLIC Eigen3::Eigen dlib_headers)
+target_link_libraries(tracker_core PUBLIC Eigen3::Eigen)
 
 add_executable(tracker src/main.cpp src/log.cpp src/scene.cpp)
 target_link_libraries(tracker PRIVATE

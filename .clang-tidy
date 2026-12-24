@@ -21,6 +21,6 @@ Checks: >
   -misc-header-include-cycle
 WarningsAsErrors: '*'
 CheckOptions:
-  misc-include-cleaner.IgnoreHeaders: 'Eigen/.*;dlib/.*'
+  misc-include-cleaner.IgnoreHeaders: 'Eigen/.*'
   misc-const-correctness.AnalyzePointers: false
 HeaderFilterRegex: '/tracker/(src|tests)/[^/]*$'
