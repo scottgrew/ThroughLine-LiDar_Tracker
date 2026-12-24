@@ -6,13 +6,13 @@ C++ multi-object tracker for Waymo Open Dataset lidar. It tracks the cars, pedes
 
 ## Results
 
-MOTA from Waymo's evaluator (LEVEL_2) on CasA's published detections, measured with the earlier extended Kalman filter; not yet re-scored with the current filter:
+MOTA from Waymo's evaluator (LEVEL_2) on CasA's published detections:
 
 | scene | cars | pedestrians |
 |---|---|---|
-| fast road, 63 km/h | 0.30 | 0.23 |
-| junction at walking pace | 0.54 | 0.57 |
-| slow turn, 21 km/h | 0.71 | 0.34 |
+| fast road, 63 km/h | 0.28 | 0.40 |
+| junction at walking pace | 0.53 | 0.70 |
+| slow turn, 21 km/h | 0.74 | 0.84 |
 
 A frame takes 3 to 5 ms at the median and under 12 ms at the 99th percentile across the three scenes; scans arrive every 100 ms.
 
