@@ -149,14 +149,17 @@ void Tracker::update_matched(Track& track, const Box& box) const {
   append_history(track);
 }
 
-// The whole track life cycle: confirmation on a clean hit, death from
-// tentative on any miss, death from a run of misses, otherwise coasting.
+// The whole track life cycle, one branch per row of the state table. A
+// tentative track is confirmed after enough hits and dies on any miss; a
+// reported track coasts on a miss and dies after a run of misses.
 TrackStatus Tracker::next_status(const Track& track) const {
-  if (track.consecutive_misses == 0)
+  const bool hit = track.consecutive_misses == 0;
+  if (track.status == TrackStatus::Tentative) {
+    if (!hit) return TrackStatus::Dead;
     return track.hits >= settings_.hits_to_confirm ? TrackStatus::Confirmed
                                                    : TrackStatus::Tentative;
-  if (track.status == TrackStatus::Tentative) return TrackStatus::Dead;
+  }
   if (track.consecutive_misses >= settings_.misses_to_delete)
     return TrackStatus::Dead;
-  return TrackStatus::Coasting;
+  return hit ? TrackStatus::Confirmed : TrackStatus::Coasting;
 }
