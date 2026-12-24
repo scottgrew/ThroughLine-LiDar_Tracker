@@ -20,11 +20,11 @@ A frame takes 3 to 5 ms at the median and under 12 ms at the 99th percentile acr
 
 ### Motion model
 
-Each track runs a Kalman filter on a constant-velocity model: position and speed along x and y. Per-class priors set the starting speed uncertainty and the acceleration noise for vehicles, pedestrians and cyclists. Each track's heading is its last matched box's. Code: `src/filter`.
+Each track runs a Kalman filter on a constant-velocity model: position and speed along x and y. One setting for every class gives a new track's speed uncertainty (10 m/s) and the acceleration noise (3 m/s²), and the detector's position error is a chosen 0.3 m, not measured from the clip's labels. Each track's heading is its last matched box's. Code: `src/filter`.
 
 ### Association
 
-Each frame, detections are matched to the predicted tracks with the Hungarian algorithm on Mahalanobis distance, gated at χ² = 9.21 (99% for position). A track is confirmed after 3 hits and deleted after 5 misses. Code: `src/tracker`.
+Each frame, detections are matched to the predicted tracks closest pair first on Mahalanobis distance, gated at χ² = 9.21 (99% for position). A track is confirmed after 3 hits and deleted after 5 misses. Code: `src/tracker`.
 
 ### Forecast
 

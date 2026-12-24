@@ -7,10 +7,10 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <tuple>
 #include <utility>
 #include <vector>
 #include <Eigen/Dense>
-#include <dlib/optimization/max_cost_assignment.h>
 #include "filter.hpp"
 #include "types.hpp"
 
@@ -18,14 +18,6 @@ namespace {
 
 // Trajectory points kept per track, oldest dropped first.
 constexpr std::size_t kHistoryLength = 30;
-
-// dlib solves over integers. Costs are squared Mahalanobis distances at
-// most the gate, so this scale keeps six decimal places of resolution.
-constexpr double kCostScale = 1e6;
-
-// Reward each gated pair earns on top of its cost, bigger than any total
-// the scaled costs reach, so a match always beats leaving a pair out.
-constexpr std::int64_t kPairReward = 1'000'000'000'000;
 
 // The frame's boxes moved from the vehicle frame to the world frame.
 std::vector<Detection> world_detections(const Frame& frame) {
@@ -58,37 +50,27 @@ void append_history(Track& track) {
 }  // namespace
 
 Assignment assign(const Eigen::MatrixXd& cost, double gate) {
-  const Eigen::Index row_count = cost.rows();
-  const Eigen::Index column_count = cost.cols();
-  const Eigen::Index side = std::max(row_count, column_count);
-  // Padding rows and columns stay at zero reward, so dlib never prefers
-  // them over a real gated pair.
-  dlib::matrix<std::int64_t> reward(side, side);
-  reward = 0;
-  for (Eigen::Index row = 0; row < row_count; ++row)
-    for (Eigen::Index column = 0; column < column_count; ++column)
+  // Every gated pair, closest first.
+  std::vector<std::tuple<double, int, int>> gated_pairs;
+  for (int row = 0; row < cost.rows(); ++row)
+    for (int column = 0; column < cost.cols(); ++column)
       if (cost(row, column) <= gate)
-        reward(row, column) = kPairReward - static_cast<std::int64_t>(
-                                                cost(row, column) * kCostScale);
+        gated_pairs.emplace_back(cost(row, column), row, column);
+  std::ranges::sort(gated_pairs);
 
   Assignment assignment;
-  if (side == 0) return assignment;
-  std::vector<bool> column_matched(column_count, false);
-  const auto column_of_row = dlib::max_cost_assignment(reward);
-  for (Eigen::Index row = 0; row < row_count; ++row) {
-    const Eigen::Index column = column_of_row[row];
-    const bool matched = column < column_count && cost(row, column) <= gate;
-    if (!matched) {
-      assignment.unmatched_rows.push_back(static_cast<int>(row));
-      continue;
-    }
-    assignment.pairs.emplace_back(static_cast<int>(row),
-                                  static_cast<int>(column));
+  std::vector<bool> row_matched(cost.rows(), false);
+  std::vector<bool> column_matched(cost.cols(), false);
+  for (const auto& [pair_cost, row, column] : gated_pairs) {
+    if (row_matched[row] || column_matched[column]) continue;
+    row_matched[row] = true;
     column_matched[column] = true;
+    assignment.pairs.emplace_back(row, column);
   }
-  for (Eigen::Index column = 0; column < column_count; ++column)
-    if (!column_matched[column])
-      assignment.unmatched_columns.push_back(static_cast<int>(column));
+  for (int row = 0; row < cost.rows(); ++row)
+    if (!row_matched[row]) assignment.unmatched_rows.push_back(row);
+  for (int column = 0; column < cost.cols(); ++column)
+    if (!column_matched[column]) assignment.unmatched_columns.push_back(column);
   return assignment;
 }
 

@@ -2,7 +2,6 @@
 // capture pace, track it, publish its confirmed tracks, take the next.
 
 #include <chrono>
-#include <cstddef>
 #include <cstdint>
 #include <fstream>
 #include <iostream>
@@ -111,15 +110,6 @@ void track_segment(const Pipeline& run) {
   }
 }
 
-template <ObjectClass ClassValue>
-void bind_priors(CLI::App& app, TrackerSettings& cfg, const char* name) {
-  constexpr std::size_t index = class_index(ClassValue);
-  app.add_option(std::string("--acceleration-sigma-") + name,
-                 cfg.noise.priors[index].acceleration_sigma,
-                 std::string(name) + " linear acceleration sigma, m/s^2")
-      ->check(CLI::PositiveNumber);
-}
-
 // An empty prefix is the unprefixed arm; otherwise it is a topic path such as
 // "/arm" with no trailing slash.
 bool is_valid_topic_prefix(std::string_view prefix) {
@@ -148,11 +138,14 @@ int run(int argument_count, char* const* arguments) {
                  "block until this many channel subscriptions arrive")
       ->needs("--live");
   app.add_option("--sigma-position", settings.noise.sigma_measurement_position,
-                 "measurement position sigma, metres (default: the "
-                 "detector's measured error on the segment)");
-  bind_priors<ObjectClass::Vehicle>(app, settings, "vehicle");
-  bind_priors<ObjectClass::Pedestrian>(app, settings, "pedestrian");
-  bind_priors<ObjectClass::Cyclist>(app, settings, "cyclist");
+                 "detector's position error, metres")
+      ->check(CLI::PositiveNumber);
+  app.add_option("--start-speed-sigma", settings.noise.start_speed_sigma,
+                 "speed doubt of a new track along x and y, m/s")
+      ->check(CLI::PositiveNumber);
+  app.add_option("--acceleration-sigma", settings.noise.acceleration_sigma,
+                 "unforeseen acceleration, m/s^2")
+      ->check(CLI::PositiveNumber);
   CLI11_PARSE(app, argument_count, arguments);
   paced = scene_options.live_port != 0;
   if (!is_valid_topic_prefix(scene_options.topic_prefix))
@@ -160,8 +153,6 @@ int run(int argument_count, char* const* arguments) {
         "--topic-prefix must start with '/' and not end with '/'");
 
   SegmentReader reader(segment_path);
-  if (app.count("--sigma-position") == 0)
-    settings.noise.sigma_measurement_position = reader.info().position_sigma;
 
   Tracker tracker(settings);
   std::optional<Scene> scene;

@@ -45,17 +45,16 @@ TrackState forecast(TrackState state) {
 }
 
 TrackState MotionFilter::start_state(const Detection& detection) const {
-  const ClassPrior& prior =
-      noise_.priors.at(class_index(detection.object_class));
   const Box& box = detection.box;
-  const double speed_variance = prior.speed_sigma * prior.speed_sigma;
+  const double speed_variance =
+      noise_.start_speed_sigma * noise_.start_speed_sigma;
   StateVector variances;
   variances << measurement_noise_.diagonal(), speed_variance, speed_variance;
 
   TrackState state;
   state.mean << box.center_x, box.center_y, 0.0, 0.0;
   state.covariance = variances.asDiagonal();
-  state.acceleration_sigma = prior.acceleration_sigma;
+  state.acceleration_sigma = noise_.acceleration_sigma;
   state.heading = box.yaw;
   state.center_z = box.center_z;
   state.length = box.length;

@@ -2,49 +2,22 @@
 // x and y. tracker.cpp and scene.cpp hold one each.
 
 #pragma once
-#include <array>
-#include <cstddef>
 #include <cstdint>
 #include <Eigen/Dense>
 #include "types.hpp"
 
-// What the filter assumes about an object class before it has seen it
-// move: how fast it may already be going along x and along y, and how hard
-// it may accelerate. Speed in m/s, acceleration in m/s^2. Both are chosen.
-struct ClassPrior {
-  double speed_sigma;
-  double acceleration_sigma;
-};
-
-constexpr ClassPrior kVehiclePrior{.speed_sigma = 10.0,
-                                   .acceleration_sigma = 3.0};
-constexpr ClassPrior kPedestrianPrior{.speed_sigma = 2.0,
-                                      .acceleration_sigma = 2.0};
-constexpr ClassPrior kCyclistPrior{.speed_sigma = 5.0,
-                                   .acceleration_sigma = 2.0};
-
-constexpr std::size_t class_index(ObjectClass object_class) {
-  switch (object_class) {
-    case ObjectClass::Vehicle:
-      return 0;
-    case ObjectClass::Pedestrian:
-      return 1;
-    case ObjectClass::Cyclist:
-      return 2;
-  }
-  return 0;
-}
-
-// Measurement noise the filter uses to weigh a prediction against a
-// measurement; process noise comes from each class prior's acceleration.
+// The noise the filter uses to weigh a prediction against a measurement.
+// All three are chosen and shared by every class; none is measured from the
+// labels of the clip being scored.
 struct FilterNoise {
-  // The box position jitter stage_segment.py measured for the segment, in
+  // How far a detected box's centre typically lies from the object's, in
   // metres. MotionFilter refuses <= 0.
-  double sigma_measurement_position = 0.0;
-  // What the filter assumes per class before it has seen an object move;
-  // indexed by class_index. Defaults are the priors above.
-  std::array<ClassPrior, 3> priors{kVehiclePrior, kPedestrianPrior,
-                                   kCyclistPrior};
+  double sigma_measurement_position = 0.3;
+  // How fast a new object may already be going along x and along y, m/s.
+  double start_speed_sigma = 10.0;
+  // How hard an object may accelerate in a way the filter can't foresee,
+  // m/s^2.
+  double acceleration_sigma = 3.0;
 };
 
 // How far ahead the scene draws each track's forecast, and the spacing of
