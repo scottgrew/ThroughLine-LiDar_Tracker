@@ -30,14 +30,13 @@ using Micros = std::chrono::microseconds;
 
 // Writes one row per confirmed track per frame, boxes in the frame's own
 // vehicle frame, which is what Waymo's evaluator compares against, plus the
-// world-frame speed and yaw rate for diagnostics.
+// world-frame speed for diagnostics.
 class CsvWriter {
  public:
   explicit CsvWriter(const std::string& path) : stream_(path) {
     if (!stream_) throw std::runtime_error("cannot open " + path);
     stream_ << "frame_timestamp_micros,track_id,object_class,center_x,"
-               "center_y,center_z,length,width,height,yaw,speed,"
-               "yaw_rate\n";
+               "center_y,center_z,length,width,height,yaw,speed\n";
   }
 
   void write(const Frame& frame, const std::vector<Track>& tracks) {
@@ -53,8 +52,7 @@ class CsvWriter {
               << static_cast<int>(track.object_class) << ',' << local.x() << ','
               << local.y() << ',' << local.z() << ',' << track.state.length
               << ',' << track.state.width << ',' << track.state.height << ','
-              << yaw << ',' << track.state.mean(kStateSpeed) << ','
-              << track.state.mean(kStateYawRate) << '\n';
+              << yaw << ',' << track.state.velocity().norm() << '\n';
     }
   }
 
@@ -152,13 +150,6 @@ int run(int argument_count, char* const* arguments) {
   app.add_option("--sigma-position", settings.noise.sigma_measurement_position,
                  "measurement position sigma, metres (default: the "
                  "detector's measured error on the segment)");
-  app.add_option("--sigma-yaw", settings.noise.sigma_measurement_yaw,
-                 "measurement yaw sigma, radians (default: the detector's "
-                 "measured error on the segment)");
-  app.add_option("--sigma-yaw-acceleration",
-                 settings.noise.sigma_yaw_acceleration,
-                 "yaw acceleration process noise, rad/s^2")
-      ->check(CLI::PositiveNumber);
   bind_priors<ObjectClass::Vehicle>(app, settings, "vehicle");
   bind_priors<ObjectClass::Pedestrian>(app, settings, "pedestrian");
   bind_priors<ObjectClass::Cyclist>(app, settings, "cyclist");
@@ -171,13 +162,11 @@ int run(int argument_count, char* const* arguments) {
   SegmentReader reader(segment_path);
   if (app.count("--sigma-position") == 0)
     settings.noise.sigma_measurement_position = reader.info().position_sigma;
-  if (app.count("--sigma-yaw") == 0)
-    settings.noise.sigma_measurement_yaw = reader.info().yaw_sigma;
 
   Tracker tracker(settings);
   std::optional<Scene> scene;
   if (paced || !scene_options.recording_path.empty())
-    scene.emplace(scene_options, settings.noise);
+    scene.emplace(scene_options);
   std::optional<CsvWriter> csv;
   if (!csv_path.empty()) csv.emplace(csv_path);
   if (paced)

@@ -97,7 +97,7 @@ Tracker::Tracker(TrackerSettings settings)
 
 void Tracker::step(const Frame& frame) {
   const std::int64_t time_micros = frame.capture_time_micros;
-  for (Track& track : tracks_) filter_.advance(track.state, time_micros);
+  for (Track& track : tracks_) MotionFilter::advance(track.state, time_micros);
 
   const std::vector<Detection> detections = world_detections(frame);
   const Eigen::MatrixXd cost = costs(detections);
@@ -123,7 +123,7 @@ std::vector<Track> Tracker::confirmed_at(std::int64_t time_micros) const {
                           track.status == TrackStatus::Coasting;
     if (!reported) continue;
     Track predicted = track;
-    filter_.advance(predicted.state, time_micros);
+    MotionFilter::advance(predicted.state, time_micros);
     confirmed.push_back(std::move(predicted));
   }
   return confirmed;

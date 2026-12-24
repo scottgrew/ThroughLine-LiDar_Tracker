@@ -45,7 +45,7 @@ struct SceneOptions {
 // close() finishes the recording and stops the server.
 class Scene {
  public:
-  Scene(const SceneOptions& options, FilterNoise noise);
+  explicit Scene(const SceneOptions& options);
   ~Scene();
   Scene(const Scene&) = delete;
   Scene& operator=(const Scene&) = delete;
@@ -59,7 +59,6 @@ class Scene {
 
  private:
   struct Sinks;
-  MotionFilter filter_;
   std::unique_ptr<Sinks> sinks_;
   // Frame 0's position, subtracted from every published coordinate so the
   // scene stays within float precision.

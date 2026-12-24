@@ -17,8 +17,8 @@ struct TrackerSettings {
   // Unmatched frames before a confirmed track is dropped. Chosen.
   std::uint32_t misses_to_delete = 5;
   // Max squared Mahalanobis distance for a match, the chi-squared 0.99
-  // quantile at 3 degrees of freedom. A track left unmatched coasts.
-  double gate_chi_squared = 11.34;
+  // quantile at 2 degrees of freedom. A track left unmatched coasts.
+  double gate_chi_squared = 9.21;
   FilterNoise noise;
 };
 

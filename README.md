@@ -6,7 +6,7 @@ C++ multi-object tracker for Waymo Open Dataset lidar. It tracks the cars, pedes
 
 ## Results
 
-MOTA from Waymo's evaluator (LEVEL_2) on CasA's published detections:
+MOTA from Waymo's evaluator (LEVEL_2) on CasA's published detections, measured with the earlier extended Kalman filter; not yet re-scored with the current filter:
 
 | scene | cars | pedestrians |
 |---|---|---|
@@ -20,11 +20,11 @@ A frame takes 3 to 5 ms at the median and under 12 ms at the 99th percentile acr
 
 ### Motion model
 
-Each track runs an extended Kalman filter on a constant turn rate and velocity model: position, heading, speed and turn rate. Per-class priors set the starting speed and turn-rate uncertainty and the acceleration noise for vehicles, pedestrians and cyclists. Code: `src/filter`.
+Each track runs a Kalman filter on a constant-velocity model: position and speed along x and y. Per-class priors set the starting speed uncertainty and the acceleration noise for vehicles, pedestrians and cyclists. Each track's heading is its last matched box's. Code: `src/filter`.
 
 ### Association
 
-Each frame, detections are matched to the predicted tracks with the Hungarian algorithm on Mahalanobis distance, gated at χ² = 11.34 (99% for position and heading). A track is confirmed after 3 hits and deleted after 5 misses. Code: `src/tracker`.
+Each frame, detections are matched to the predicted tracks with the Hungarian algorithm on Mahalanobis distance, gated at χ² = 9.21 (99% for position). A track is confirmed after 3 hits and deleted after 5 misses. Code: `src/tracker`.
 
 ### Forecast
 

@@ -52,22 +52,21 @@ struct Frame {
   std::vector<Detection> detections;
 };
 
-// Positions of x, y, yaw, speed and yaw rate in the filter state and its
-// covariance. A measured box fills the first three.
+// Positions of x, y and the speed along x and y in the filter state and its
+// covariance. A measured box fills the first two.
 constexpr int kStateX = 0;
 constexpr int kStateY = 1;
-constexpr int kStateYaw = 2;
-constexpr int kStateSpeed = 3;
-constexpr int kStateYawRate = 4;
-constexpr int kStateSize = 5;
-constexpr int kMeasuredSize = 3;
+constexpr int kStateSpeedX = 2;
+constexpr int kStateSpeedY = 3;
+constexpr int kStateSize = 4;
+constexpr int kMeasuredSize = 2;
 
 using StateVector = Eigen::Matrix<double, kStateSize, 1>;
 using StateMatrix = Eigen::Matrix<double, kStateSize, kStateSize>;
 
-// Filter mean and covariance over x, y, yaw, speed and yaw rate in the
-// world frame, in m, rad, m/s and rad/s, the time they hold for, the
-// object class's acceleration sigma, and the smoothed box size.
+// Filter mean and covariance over x, y and the speed along x and y in the
+// world frame, in m and m/s, the time they hold for, the object class's
+// acceleration sigma, the last measured heading and the smoothed box size.
 struct TrackState {
   StateVector mean = StateVector::Zero();
   StateMatrix covariance = StateMatrix::Zero();
@@ -77,9 +76,11 @@ struct TrackState {
   double length = 0.0;
   double width = 0.0;
   double height = 0.0;
+  double heading = 0.0;
 
   Eigen::Vector2d position() const { return mean.head<2>(); }
-  double yaw() const { return mean(kStateYaw); }
+  Eigen::Vector2d velocity() const { return mean.tail<2>(); }
+  double yaw() const { return heading; }
 };
 
 // A track is tentative, confirmed, coasting on a miss, or dead and
