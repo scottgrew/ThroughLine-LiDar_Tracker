@@ -216,8 +216,8 @@ bool Scene::wait_for_subscriptions(std::size_t count, Milliseconds timeout) {
   return sinks_->subscriptions.wait_until(count, timeout);
 }
 
-Scene::Scene(const SceneOptions& options, FilterNoise noise)
-    : filter_(noise), sinks_(std::make_unique<Sinks>(options.topic_prefix)) {
+Scene::Scene(const SceneOptions& options)
+    : sinks_(std::make_unique<Sinks>(options.topic_prefix)) {
   if (options.live_port != 0) {
     foxglove::WebSocketServerOptions server_options;
     server_options.name = "tracker";
@@ -347,7 +347,8 @@ void Scene::publish(const Frame& frame, const std::vector<Track>& tracks) {
         path_state.time_micros + kForecastHorizonMicros;
     Points path;
     while (path_state.time_micros < horizon) {
-      filter_.advance(path_state, path_state.time_micros + kForecastStepMicros);
+      MotionFilter::advance(path_state,
+                            path_state.time_micros + kForecastStepMicros);
       path.push_back(to_point(path_state.position() - origin_xy, height));
     }
     entity.lines.push_back(line(LineType::LINE_STRIP, color, std::move(path)));

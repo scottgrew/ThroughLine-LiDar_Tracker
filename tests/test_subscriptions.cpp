@@ -9,22 +9,19 @@
 namespace {
 
 constexpr std::uint16_t kTestLivePort = 19'876;
-constexpr FilterNoise kSceneTestNoise{.sigma_yaw_acceleration = 0.5,
-                                      .sigma_measurement_position = 0.1,
-                                      .sigma_measurement_yaw = 0.02};
 
 }  // namespace
 
 TEST_CASE("wait_for_subscriptions with count zero", "[subscriptions]") {
   SceneOptions options;
-  Scene scene(options, kSceneTestNoise);
+  Scene scene(options);
   REQUIRE(scene.wait_for_subscriptions(0, std::chrono::milliseconds(1)));
 }
 
 TEST_CASE("subscription wait times out with no client", "[subscriptions]") {
   SceneOptions options;
   options.live_port = kTestLivePort;
-  Scene scene(options, kSceneTestNoise);
+  Scene scene(options);
   const auto start = std::chrono::steady_clock::now();
   REQUIRE_FALSE(scene.wait_for_subscriptions(1, std::chrono::milliseconds(50)));
   const auto elapsed = std::chrono::steady_clock::now() - start;
