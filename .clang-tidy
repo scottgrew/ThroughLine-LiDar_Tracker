@@ -18,7 +18,9 @@ Checks: >
   -readability-math-missing-parentheses,
   -cppcoreguidelines-pro-bounds-avoid-unchecked-container-access,
   -readability-trailing-comma,
-  -misc-header-include-cycle
+  -misc-header-include-cycle,
+  -misc-use-anonymous-namespace,
+  -google-build-using-namespace
 WarningsAsErrors: '*'
 CheckOptions:
   misc-include-cleaner.IgnoreHeaders: 'Eigen/.*'

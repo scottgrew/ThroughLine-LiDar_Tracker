@@ -3,6 +3,7 @@ laser's points from the parquet tables and boxes from CasA's detections."""
 
 import argparse
 import pickle
+from typing import NamedTuple
 
 import numpy as np
 import pyarrow.parquet as pq
@@ -15,9 +16,12 @@ from waymo_boxes import (
 )
 
 # CasA's class names mapped to Waymo's type codes, and per class the score
-# below which its detections are dropped. Chosen.
+# below which its detections are marked low_score. Chosen.
 CLASS_CODES = {"Vehicle": 1, "Pedestrian": 2, "Cyclist": 4}
 MIN_SCORE = {"Vehicle": 0.5, "Pedestrian": 0.7, "Cyclist": 0.5}
+
+# Detections below this score are dropped, whatever their class. Chosen.
+SCORE_FLOOR = 0.1
 
 # The only classes a CasA result pickle may build, so loading it runs no code.
 NUMPY_CLASSES = {
@@ -38,6 +42,14 @@ MAX_POINT_RATIO = 1.5
 
 RANGE_IMAGE = "[LiDARComponent].range_image_return1"
 CALIBRATION = "[LiDARCalibrationComponent]"
+
+
+class FrameDetections(NamedTuple):
+    """One frame's detections, one row each, boxes in the vehicle frame."""
+    classes: np.ndarray
+    boxes: np.ndarray
+    scores: np.ndarray
+    low_score: np.ndarray
 
 
 class NumpyOnlyUnpickler(pickle.Unpickler):
@@ -142,22 +154,27 @@ def read_poses(parquet_root, segment_name):
     return dict(zip(times, poses, strict = True))
 
 
-def read_detections(result_path, segment_name):
-    """Returns CasA's detections at or above the class cut, in frame order,
-    one (classes, (N, 7) boxes) pair per frame, boxes in the vehicle frame."""
+def read_results(result_path):
     with open(result_path, "rb") as stream:
-        results = NumpyOnlyUnpickler(stream).load()
+        return NumpyOnlyUnpickler(stream).load()
+
+
+def segment_detections(results, segment_name):
+    """Returns CasA's detections at or above SCORE_FLOOR, in frame order, one
+    FrameDetections per frame; low_score marks those under the class cut."""
     sequence = f"segment-{segment_name}_with_camera_labels"
     segment_results = [r for r in results if str(r["seq_id"]) == sequence]
     segment_results.sort(key = lambda result: int(result["frame_id"]))
     detections = []
     for result in segment_results:
-        cuts = np.array([MIN_SCORE[name] for name in result["name"]])
-        kept = result["score"] >= cuts
+        kept = result["score"] >= SCORE_FLOOR
         names = result["name"][kept]
+        scores = result["score"][kept]
+        cuts = np.array([MIN_SCORE[name] for name in names])
         classes = np.array([CLASS_CODES[name] for name in names])
         boxes = result["boxes_lidar"][kept].astype(np.float64)
-        detections.append((classes, boxes))
+        detections.append(
+            FrameDetections(classes, boxes, scores, scores < cuts))
     return detections
 
 
@@ -248,14 +265,17 @@ def check_point_ratio(ground_truth, first_time, points):
 
 def detector_sigmas(times, detections, labels_by_time):
     """Returns the detector's robust position and yaw sigma over the segment,
-    from detections matched to labels."""
+    from the detections above the class cut matched to labels."""
     position_errors = []
     yaw_errors = []
     for capture_time, frame_detections in zip(times, detections, strict = True):
         if capture_time not in labels_by_time:
             continue
         labels = labels_by_time[capture_time]
-        frame_position, frame_yaw = matched_errors(frame_detections, labels)
+        used = ~frame_detections.low_score
+        used_detections = (frame_detections.classes[used],
+                           frame_detections.boxes[used])
+        frame_position, frame_yaw = matched_errors(used_detections, labels)
         position_errors.append(frame_position)
         yaw_errors.append(frame_yaw)
     position_sigma = robust_sigma(np.concatenate(position_errors))
@@ -264,7 +284,7 @@ def detector_sigmas(times, detections, labels_by_time):
 
 
 def write_log(path, name, times, poses_by_time, points_by_time, dets, labels):
-    """Write MCAP log; dets=(classes,boxes); points_by_time None -> no pts."""
+    """Write MCAP log; dets=FrameDetections; points_by_time None -> no pts."""
     position_sigma, yaw_sigma = detector_sigmas(
         times, dets, labels)
     segment = tracker_pb2.Segment(
@@ -293,9 +313,10 @@ def frame_message(capture_time, pose, points, detections):
     message = tracker_pb2.Frame(capture_time_micros = capture_time)
     message.vehicle_to_world.extend(pose)
     message.points.extend(points.ravel())
-    classes, boxes = detections
-    for object_class, box in zip(classes, boxes, strict = True):
-        detection = message.detections.add(object_class = int(object_class))
+    for object_class, box, score, low_score in zip(*detections, strict = True):
+        detection = message.detections.add(
+            object_class = int(object_class), score = float(score),
+            low_score = bool(low_score))
         target = detection.box
         (target.center_x, target.center_y, target.center_z, target.length,
          target.width, target.height, target.yaw) = box
@@ -316,7 +337,8 @@ def main():
     poses = read_poses(parquet_root, segment_name)
     times = sorted(time for time in points_by_time if time in poses)
     ground_truth = read_ground_truth_boxes(parquet_root, segment_name)
-    detections = read_detections(arguments.detections, segment_name)
+    detections = segment_detections(read_results(arguments.detections),
+                                    segment_name)
     if len(detections) != len(times):
         raise SystemExit(f"{len(detections)} detection frames for "
                          f"{len(times)} lidar frames")

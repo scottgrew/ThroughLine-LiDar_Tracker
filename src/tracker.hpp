@@ -13,12 +13,14 @@
 // gate, and the filter's own process and measurement noise.
 struct TrackerSettings {
   // Matched frames before a track is reported. Chosen.
-  std::uint32_t hits_to_confirm = 3;
+  std::uint32_t hits_to_confirm = 1;
   // Unmatched frames before a confirmed track is dropped. Chosen.
   std::uint32_t misses_to_delete = 5;
   // Max squared Mahalanobis distance for a match, the chi-squared 0.99
   // quantile at 2 degrees of freedom. A track left unmatched coasts.
   double gate_chi_squared = 9.21;
+  double score_blend = 0.3;
+  double score_drop_on_miss = 0.2;
   FilterNoise noise;
 };
 
@@ -45,7 +47,7 @@ class Tracker {
  private:
   Eigen::MatrixXd costs(const std::vector<Detection>& detections) const;
   Track new_track(const Detection& detection, std::int64_t time_micros);
-  void update_matched(Track& track, const Box& box) const;
+  void update_matched(Track& track, const Detection& detection) const;
   TrackStatus next_status(const Track& track) const;
 
   TrackerSettings settings_;

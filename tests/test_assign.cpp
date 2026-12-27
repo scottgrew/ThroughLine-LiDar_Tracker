@@ -10,7 +10,7 @@
 #include <vector>
 #include "tracker.hpp"
 
-namespace {
+using namespace std;
 
 // Sizes of the randomised check; a fifth of the cells are unreachable to
 // exercise the gate.
@@ -19,8 +19,6 @@ constexpr int kMaxGridSide = 6;
 constexpr double kUnreachableFraction = 0.2;
 constexpr double kGate = 8.0;
 
-}  // namespace
-
 // Track 0 is closest to box 0, so it takes it even though that leaves
 // track 1 only box 1, which is past the gate: the known cost of matching
 // closest first.
@@ -28,16 +26,16 @@ TEST_CASE("assign takes the closest pair first") {
   Eigen::MatrixXd cost(2, 2);
   cost << 1.0, 2.0, 1.5, 9.0;
   const Assignment assignment = assign(cost, kGate);
-  REQUIRE(assignment.pairs == std::vector<std::pair<int, int>>{{0, 0}});
-  REQUIRE(assignment.unmatched_rows == std::vector<int>{1});
-  REQUIRE(assignment.unmatched_columns == std::vector<int>{1});
+  REQUIRE(assignment.pairs == vector<pair<int, int>>{{0, 0}});
+  REQUIRE(assignment.unmatched_rows == vector<int>{1});
+  REQUIRE(assignment.unmatched_columns == vector<int>{1});
 }
 
 TEST_CASE("assign never pairs past the gate and uses each side once") {
-  std::mt19937_64 generator(1);
-  std::uniform_int_distribution<int> dimension_draw(1, kMaxGridSide);
-  std::uniform_real_distribution<double> cost_draw(0.0, 10.0);
-  std::uniform_real_distribution<double> unreachable_draw(0.0, 1.0);
+  mt19937_64 generator(1);
+  uniform_int_distribution<int> dimension_draw(1, kMaxGridSide);
+  uniform_real_distribution<double> cost_draw(0.0, 10.0);
+  uniform_real_distribution<double> unreachable_draw(0.0, 1.0);
 
   for (int trial = 0; trial < kTrialCount; ++trial) {
     const int row_count = dimension_draw(generator);
@@ -46,21 +44,21 @@ TEST_CASE("assign never pairs past the gate and uses each side once") {
     for (int row = 0; row < row_count; ++row)
       for (int column = 0; column < column_count; ++column)
         cost(row, column) = unreachable_draw(generator) < kUnreachableFraction
-                                ? std::numeric_limits<double>::infinity()
+                                ? numeric_limits<double>::infinity()
                                 : cost_draw(generator);
 
     const Assignment assignment = assign(cost, kGate);
-    std::set<int> rows;
-    std::set<int> columns;
+    set<int> rows;
+    set<int> columns;
     for (const auto& [row, column] : assignment.pairs) {
       REQUIRE(cost(row, column) <= kGate);
       REQUIRE(rows.insert(row).second);
       REQUIRE(columns.insert(column).second);
     }
     REQUIRE(rows.size() + assignment.unmatched_rows.size() ==
-            static_cast<std::size_t>(row_count));
+            static_cast<size_t>(row_count));
     REQUIRE(columns.size() + assignment.unmatched_columns.size() ==
-            static_cast<std::size_t>(column_count));
+            static_cast<size_t>(column_count));
     // Nothing left unmatched could still have been paired within the gate.
     for (const int row : assignment.unmatched_rows)
       for (const int column : assignment.unmatched_columns)

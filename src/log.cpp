@@ -16,9 +16,9 @@
 #include "tracker.pb.h"
 #include "types.hpp"
 
-namespace {
+using namespace std;
 
-Box to_box(const tracker::Box& message) {
+static Box to_box(const tracker::Box& message) {
   Box box;
   box.center_x = message.center_x();
   box.center_y = message.center_y();
@@ -30,7 +30,11 @@ Box to_box(const tracker::Box& message) {
   return box;
 }
 
-Frame to_frame(const tracker::Frame& message) {
+constexpr int kPoseSize = 16;
+
+static Frame to_frame(const tracker::Frame& message, const string& path) {
+  if (message.vehicle_to_world_size() != kPoseSize)
+    throw runtime_error(path + ": a frame's vehicle pose needs 16 numbers");
   using RowMajorPose = Eigen::Matrix<double, 4, 4, Eigen::RowMajor>;
   Frame frame;
   frame.capture_time_micros = message.capture_time_micros();
@@ -40,25 +44,27 @@ Frame to_frame(const tracker::Frame& message) {
   static_assert(sizeof(Point) == 3 * sizeof(float));
   if (message.points_size() > 0) {
     frame.points.resize(message.points_size() / 3);
-    std::memcpy(frame.points.data(), message.points().data(),
-                frame.points.size() * sizeof(Point));
+    memcpy(frame.points.data(), message.points().data(),
+           frame.points.size() * sizeof(Point));
   }
   frame.detections.reserve(message.detections_size());
   for (const tracker::Detection& detection : message.detections()) {
     const auto object_class =
         static_cast<ObjectClass>(detection.object_class());
-    frame.detections.push_back(
-        {.object_class = object_class, .box = to_box(detection.box())});
+    frame.detections.push_back({.object_class = object_class,
+                                .box = to_box(detection.box()),
+                                .score = detection.score(),
+                                .low_score = detection.low_score()});
   }
   return frame;
 }
 
 template <typename Message>
-Message parse(const mcap::Message& record, const std::string& path) {
+static Message parse(const mcap::Message& record, const string& path) {
   Message message;
   const auto size = static_cast<int>(record.dataSize);
   if (!message.ParseFromArray(record.data, size))
-    throw std::runtime_error(path + ": cannot parse a message");
+    throw runtime_error(path + ": cannot parse a message");
   return message;
 }
 
@@ -72,38 +78,36 @@ struct Messages {
   mcap::LinearMessageView::Iterator end;
 };
 
-}  // namespace
-
 // The open file, the first problem the library reported while reading it,
 // and the messages; all live as long as the SegmentReader.
 struct SegmentReader::Cursor {
-  std::string path;
-  std::string problem;
+  string path;
+  string problem;
   mcap::McapReader reader;
-  std::unique_ptr<Messages> messages;
+  unique_ptr<Messages> messages;
 
   void throw_on_problem() const {
-    if (!problem.empty()) throw std::runtime_error(path + ": " + problem);
+    if (!problem.empty()) throw runtime_error(path + ": " + problem);
   }
 };
 
-SegmentReader::SegmentReader(const std::string& path)
-    : cursor_(std::make_unique<Cursor>()) {
+SegmentReader::SegmentReader(const string& path)
+    : cursor_(make_unique<Cursor>()) {
   cursor_->path = path;
   const mcap::Status opened = cursor_->reader.open(path);
-  if (!opened.ok()) throw std::runtime_error(path + ": " + opened.message);
+  if (!opened.ok()) throw runtime_error(path + ": " + opened.message);
   const auto remember = [cursor = cursor_.get()](const mcap::Status& status) {
     if (cursor->problem.empty()) cursor->problem = status.message;
   };
   cursor_->messages =
-      std::make_unique<Messages>(cursor_->reader.readMessages(remember));
+      make_unique<Messages>(cursor_->reader.readMessages(remember));
   cursor_->throw_on_problem();
 
   Messages& messages = *cursor_->messages;
   const bool has_header = messages.next != messages.end &&
                           messages.next->channel->topic == "/segment";
   if (!has_header)
-    throw std::runtime_error(path + ": no /segment message at the start");
+    throw runtime_error(path + ": no /segment message at the start");
   const auto header = parse<tracker::Segment>(messages.next->message, path);
   info_ = {.name = header.name(),
            .position_sigma = header.position_sigma(),
@@ -114,12 +118,12 @@ SegmentReader::SegmentReader(const std::string& path)
 
 SegmentReader::~SegmentReader() = default;
 
-std::optional<Frame> SegmentReader::next_frame() {
+optional<Frame> SegmentReader::next_frame() {
   Messages& messages = *cursor_->messages;
-  if (messages.next == messages.end) return std::nullopt;
+  if (messages.next == messages.end) return nullopt;
   const auto message =
       parse<tracker::Frame>(messages.next->message, cursor_->path);
   ++messages.next;
   cursor_->throw_on_problem();
-  return to_frame(message);
+  return to_frame(message, cursor_->path);
 }

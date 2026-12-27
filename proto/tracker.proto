@@ -17,10 +17,15 @@ message Box {
   double yaw = 7;
 }
 
-// One detector output; object_class is Waymo's type code.
+// One detector output; object_class is Waymo's type code. score is the
+// detector's confidence, 0 to 1, and low_score marks a box under the
+// stager's cut for its class. Logs staged before these fields read as 0 and
+// false.
 message Detection {
   uint32 object_class = 1;
   Box box = 2;
+  double score = 3;
+  bool low_score = 4;
 }
 
 // The detector's position and yaw error against the labels, measured by the

@@ -12,7 +12,7 @@
 struct FilterNoise {
   // How far a detected box's centre typically lies from the object's, in
   // metres. MotionFilter refuses <= 0.
-  double sigma_measurement_position = 0.3;
+  double sigma_measurement_position = 0.2;
   // How fast a new object may already be going along x and along y, m/s.
   double start_speed_sigma = 10.0;
   // How hard an object may accelerate in a way the filter can't foresee,

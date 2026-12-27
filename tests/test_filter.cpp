@@ -10,7 +10,7 @@
 #include "filter.hpp"
 #include "synthetic.hpp"
 
-namespace {
+using namespace std;
 
 // Run sizes are chosen. The band is the 95% interval for the mean of 50
 // NEES values with 4 degrees of freedom, 4 +/- 1.96 * sqrt(2 * 4 / 50).
@@ -21,7 +21,7 @@ constexpr double kBandLow = 3.22;
 constexpr double kBandHigh = 4.78;
 constexpr double kRequiredFractionInsideBand = 0.90;
 
-Box measured_box(const TruthMotion& truth, double x_noise, double y_noise) {
+static Box noisy_box(const TruthMotion& truth, double x_noise, double y_noise) {
   return {.center_x = truth.x + x_noise,
           .center_y = truth.y + y_noise,
           .center_z = 0.0,
@@ -31,11 +31,11 @@ Box measured_box(const TruthMotion& truth, double x_noise, double y_noise) {
           .yaw = 0.0};
 }
 
-std::vector<double> nees_per_step_for_seed(std::uint64_t seed) {
-  std::mt19937_64 generator(seed);
-  std::normal_distribution<double> acceleration_draw(
-      0.0, kTestNoise.acceleration_sigma);
-  std::normal_distribution<double> position_measurement_noise(
+static vector<double> nees_per_step_for_seed(uint64_t seed) {
+  mt19937_64 generator(seed);
+  normal_distribution<double> acceleration_draw(0.0,
+                                                kTestNoise.acceleration_sigma);
+  normal_distribution<double> position_measurement_noise(
       0.0, kTestNoise.sigma_measurement_position);
 
   TruthMotion truth{.speed_x = 8.0, .speed_y = 1.0};
@@ -44,10 +44,10 @@ std::vector<double> nees_per_step_for_seed(std::uint64_t seed) {
   const double first_y_noise = position_measurement_noise(generator);
   const Detection first_detection{
       .object_class = ObjectClass::Vehicle,
-      .box = measured_box(truth, first_x_noise, first_y_noise)};
+      .box = noisy_box(truth, first_x_noise, first_y_noise)};
   TrackState state = filter.start_state(first_detection);
 
-  std::vector<double> nees_per_step(kStepCount, 0.0);
+  vector<double> nees_per_step(kStepCount, 0.0);
   for (int step = 1; step <= kStepCount; ++step) {
     truth.acceleration_x = acceleration_draw(generator);
     truth.acceleration_y = acceleration_draw(generator);
@@ -56,7 +56,7 @@ std::vector<double> nees_per_step_for_seed(std::uint64_t seed) {
     MotionFilter::predict(state, kTestStepSeconds);
     const double x_noise = position_measurement_noise(generator);
     const double y_noise = position_measurement_noise(generator);
-    filter.update(state, measured_box(truth, x_noise, y_noise));
+    filter.update(state, noisy_box(truth, x_noise, y_noise));
 
     StateVector truth_vector;
     truth_vector << truth.x, truth.y, truth.speed_x, truth.speed_y;
@@ -68,7 +68,7 @@ std::vector<double> nees_per_step_for_seed(std::uint64_t seed) {
   return nees_per_step;
 }
 
-TrackState make_moving_vehicle_state() {
+static TrackState make_moving_vehicle_state() {
   TrackState state;
   state.mean << 0.0, 0.0, 10.0, 3.0;
   state.covariance = StateMatrix::Identity();
@@ -77,21 +77,19 @@ TrackState make_moving_vehicle_state() {
   return state;
 }
 
-TrackState advance_to_horizon(TrackState state) {
-  const std::int64_t horizon = state.time_micros + kForecastHorizonMicros;
+static TrackState advance_to_horizon(TrackState state) {
+  const int64_t horizon = state.time_micros + kForecastHorizonMicros;
   while (state.time_micros < horizon)
     MotionFilter::advance(state, state.time_micros + kForecastStepMicros);
   return state;
 }
 
-}  // namespace
-
 // Averages NEES over kRunCount seeds per step, truth driven by random
 // accelerations at the filter's own sigma; most steps must sit in the band.
 TEST_CASE("filter NEES stays inside the chi-square band") {
-  std::vector<double> step_sum(kStepCount, 0.0);
-  for (std::uint64_t seed = 1; seed <= kRunCount; ++seed) {
-    const std::vector<double> nees_per_step = nees_per_step_for_seed(seed);
+  vector<double> step_sum(kStepCount, 0.0);
+  for (uint64_t seed = 1; seed <= kRunCount; ++seed) {
+    const vector<double> nees_per_step = nees_per_step_for_seed(seed);
     for (int step = 0; step < kStepCount; ++step)
       step_sum[step] += nees_per_step[step];
   }

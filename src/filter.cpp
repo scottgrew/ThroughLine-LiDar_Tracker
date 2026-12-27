@@ -10,27 +10,25 @@
 #include <Eigen/Dense>
 #include "types.hpp"
 
-namespace {
+using namespace std;
 
 // Fraction of a newly measured box size adopted per frame; size is
 // smoothed, not estimated like position and speed.
 constexpr double kSizeSmoothing = 0.3;
 
-Eigen::Vector2d innovation(const TrackState& state, const Box& box) {
+static Eigen::Vector2d innovation(const TrackState& state, const Box& box) {
   return {box.center_x - state.mean(kStateX),
           box.center_y - state.mean(kStateY)};
 }
 
-}  // namespace
-
 double wrap_angle(double radians) {
-  return std::remainder(radians, 2.0 * std::numbers::pi);
+  return remainder(radians, 2.0 * numbers::pi);
 }
 
 MotionFilter::MotionFilter(FilterNoise noise) : noise_(noise) {
   const double position_sigma = noise.sigma_measurement_position;
   if (position_sigma <= 0.0)
-    throw std::invalid_argument(
+    throw invalid_argument(
         "measurement sigma must be positive; pass --sigma-position, or "
         "restage the segment");
   measurement_noise_ =
@@ -38,7 +36,7 @@ MotionFilter::MotionFilter(FilterNoise noise) : noise_(noise) {
 }
 
 TrackState forecast(TrackState state) {
-  const std::int64_t horizon = state.time_micros + kForecastHorizonMicros;
+  const int64_t horizon = state.time_micros + kForecastHorizonMicros;
   while (state.time_micros < horizon)
     MotionFilter::advance(state, state.time_micros + kForecastStepMicros);
   return state;
@@ -63,7 +61,7 @@ TrackState MotionFilter::start_state(const Detection& detection) const {
   return state;
 }
 
-void MotionFilter::advance(TrackState& state, std::int64_t time_micros) {
+void MotionFilter::advance(TrackState& state, int64_t time_micros) {
   if (time_micros <= state.time_micros) return;
   const auto elapsed_micros =
       static_cast<double>(time_micros - state.time_micros);

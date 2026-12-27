@@ -30,10 +30,13 @@ struct Box {
   double yaw = 0.0;
 };
 
-// One detector output in a frame.
+// One detector output in a frame, with the detector's confidence (0 to 1)
+// and whether that is under the stager's cut for the class.
 struct Detection {
   ObjectClass object_class = ObjectClass::Vehicle;
   Box box;
+  double score = 0.0;
+  bool low_score = false;
 };
 
 // One lidar point in the vehicle frame.
@@ -96,6 +99,7 @@ struct Track {
   TrackState state;
   std::uint32_t hits = 0;
   std::uint32_t consecutive_misses = 0;
+  double score = 0.0;
   std::vector<Eigen::Vector2d> history;
 };
 

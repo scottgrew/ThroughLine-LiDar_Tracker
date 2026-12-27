@@ -104,7 +104,10 @@ include(Catch)
 add_executable(tracker_tests
   tests/test_filter.cpp
   tests/test_assign.cpp
+  tests/test_tracker.cpp
+  tests/test_log.cpp
   tests/test_subscriptions.cpp
+  src/log.cpp
   src/scene.cpp)
 target_link_libraries(tracker_tests PRIVATE
   tracker_core

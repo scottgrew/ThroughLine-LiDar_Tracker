@@ -27,11 +27,11 @@
 #include "filter.hpp"
 #include "types.hpp"
 
+using namespace std;
+
 namespace fg = foxglove::messages;
 using LineType = fg::LinePrimitive::LineType;
-using Points = std::vector<fg::Point3>;
-
-namespace {
+using Points = vector<fg::Point3>;
 
 // Drawing constants for the point height ramp, and the line, label and ego
 // box sizes. Lengths are in metres. Chosen.
@@ -45,11 +45,11 @@ constexpr fg::Color kWhite{.r = 1.0, .g = 1.0, .b = 1.0, .a = 1.0};
 constexpr double kBoxAlpha = 0.35;
 
 // Bytes per packed point, x, y and z as float32 then rgba as uint32.
-constexpr std::uint32_t kPointStrideBytes = 16;
-constexpr std::uint32_t kColorOffsetBytes = 12;
-constexpr std::int64_t kNanosPerMicro = 1'000;
+constexpr uint32_t kPointStrideBytes = 16;
+constexpr uint32_t kColorOffsetBytes = 12;
+constexpr int64_t kNanosPerMicro = 1'000;
 
-fg::Color class_color(ObjectClass object_class) {
+static fg::Color class_color(ObjectClass object_class) {
   switch (object_class) {
     case ObjectClass::Vehicle:
       return {.r = 0.0, .g = 0.59, .b = 1.0, .a = 1.0};
@@ -61,33 +61,32 @@ fg::Color class_color(ObjectClass object_class) {
   return kWhite;
 }
 
-fg::Timestamp to_timestamp(std::int64_t capture_time_micros) {
-  const std::int64_t seconds = capture_time_micros / kMicrosPerSecond;
-  const std::int64_t nanos =
+static fg::Timestamp to_timestamp(int64_t capture_time_micros) {
+  const int64_t seconds = capture_time_micros / kMicrosPerSecond;
+  const int64_t nanos =
       (capture_time_micros % kMicrosPerSecond) * kNanosPerMicro;
-  return {.sec = static_cast<std::uint32_t>(seconds),
-          .nsec = static_cast<std::uint32_t>(nanos)};
+  return {.sec = static_cast<uint32_t>(seconds),
+          .nsec = static_cast<uint32_t>(nanos)};
 }
 
-std::uint64_t to_nanoseconds(std::int64_t capture_time_micros) {
-  return static_cast<std::uint64_t>(capture_time_micros * kNanosPerMicro);
+static uint64_t to_nanoseconds(int64_t capture_time_micros) {
+  return static_cast<uint64_t>(capture_time_micros * kNanosPerMicro);
 }
 
-fg::Vector3 to_vector(const Eigen::Vector3d& vector) {
+static fg::Vector3 to_vector(const Eigen::Vector3d& vector) {
   return {.x = vector.x(), .y = vector.y(), .z = vector.z()};
 }
 
-fg::Point3 to_point(const Eigen::Vector2d& position, double height) {
+static fg::Point3 to_point(const Eigen::Vector2d& position, double height) {
   return {.x = position.x(), .y = position.y(), .z = height};
 }
 
 // A rotation of yaw about z is the quaternion (0, 0, sin(yaw/2), cos(yaw/2)).
-fg::Quaternion yaw_rotation(double yaw) {
-  return {
-      .x = 0.0, .y = 0.0, .z = std::sin(yaw / 2.0), .w = std::cos(yaw / 2.0)};
+static fg::Quaternion yaw_rotation(double yaw) {
+  return {.x = 0.0, .y = 0.0, .z = sin(yaw / 2.0), .w = cos(yaw / 2.0)};
 }
 
-fg::Pose pose_at(const Eigen::Vector3d& position, double yaw) {
+static fg::Pose pose_at(const Eigen::Vector3d& position, double yaw) {
   fg::Pose pose;
   pose.position = to_vector(position);
   pose.orientation = yaw_rotation(yaw);
@@ -97,41 +96,40 @@ fg::Pose pose_at(const Eigen::Vector3d& position, double yaw) {
 // Colour of a point by height, as 0xaarrggbb, the order Lichtblick reads.
 // The ramp runs blue to green over the lower half of the height range and
 // green to yellow over the upper half, sampled into a table at compile time.
-constexpr std::size_t kRampSteps = 256;
+constexpr size_t kRampSteps = 256;
 
-constexpr std::uint32_t ramp_color(float fraction) {
+static constexpr uint32_t ramp_color(float fraction) {
   const bool lower_half = fraction < 0.5F;
   const float local = lower_half ? fraction * 2.0F : (fraction - 0.5F) * 2.0F;
   const float red = lower_half ? 0.0F : local;
   const float green = lower_half ? local : 1.0F;
   const float blue = lower_half ? 1.0F - local : 0.0F;
-  const auto red_byte = static_cast<std::uint32_t>(red * 255.0F);
-  const auto green_byte = static_cast<std::uint32_t>(green * 255.0F);
-  const auto blue_byte = static_cast<std::uint32_t>(blue * 255.0F);
+  const auto red_byte = static_cast<uint32_t>(red * 255.0F);
+  const auto green_byte = static_cast<uint32_t>(green * 255.0F);
+  const auto blue_byte = static_cast<uint32_t>(blue * 255.0F);
   return (0xFFU << 24U) | (red_byte << 16U) | (green_byte << 8U) | blue_byte;
 }
 
-constexpr std::array<std::uint32_t, kRampSteps> make_height_ramp() {
-  std::array<std::uint32_t, kRampSteps> table{};
-  for (std::size_t step = 0; step < kRampSteps; ++step)
+static constexpr array<uint32_t, kRampSteps> make_height_ramp() {
+  array<uint32_t, kRampSteps> table{};
+  for (size_t step = 0; step < kRampSteps; ++step)
     table.at(step) = ramp_color(static_cast<float>(step) / (kRampSteps - 1));
   return table;
 }
 
-constexpr std::array<std::uint32_t, kRampSteps> kHeightRamp =
-    make_height_ramp();
+constexpr array<uint32_t, kRampSteps> kHeightRamp = make_height_ramp();
 
-std::uint32_t height_color(float height) {
-  const float clamped = std::clamp(height, kPointHeightLow, kPointHeightHigh);
+static uint32_t height_color(float height) {
+  const float clamped = clamp(height, kPointHeightLow, kPointHeightHigh);
   const float fraction =
       (clamped - kPointHeightLow) / (kPointHeightHigh - kPointHeightLow);
-  return kHeightRamp.at(static_cast<std::size_t>(fraction * (kRampSteps - 1)));
+  return kHeightRamp.at(static_cast<size_t>(fraction * (kRampSteps - 1)));
 }
 
 // The packed point layout, built once.
-const std::vector<fg::PackedElementField>& point_fields() {
+static const vector<fg::PackedElementField>& point_fields() {
   using Field = fg::PackedElementField;
-  static const std::vector<Field> fields = {
+  static const vector<Field> fields = {
       {.name = "x", .offset = 0, .type = Field::NumericType::FLOAT32},
       {.name = "y", .offset = 4, .type = Field::NumericType::FLOAT32},
       {.name = "z", .offset = 8, .type = Field::NumericType::FLOAT32},
@@ -142,7 +140,7 @@ const std::vector<fg::PackedElementField>& point_fields() {
   return fields;
 }
 
-fg::LinePrimitive line(LineType type, fg::Color color, Points points) {
+static fg::LinePrimitive line(LineType type, fg::Color color, Points points) {
   fg::LinePrimitive primitive;
   primitive.type = type;
   primitive.thickness = kLineThickness;
@@ -151,80 +149,78 @@ fg::LinePrimitive line(LineType type, fg::Color color, Points points) {
   return primitive;
 }
 
-void check(foxglove::FoxgloveError error, const std::string& action) {
+static void check(foxglove::FoxgloveError error, const string& action) {
   if (error != foxglove::FoxgloveError::Ok)
-    throw std::runtime_error(action + ": " + foxglove::strerror(error));
+    throw runtime_error(action + ": " + foxglove::strerror(error));
 }
 
-template <typename Value>
-Value unwrap(foxglove::FoxgloveResult<Value> result, const std::string& what) {
+template <typename Item>
+static Item unwrap(foxglove::FoxgloveResult<Item> result, const string& what) {
   if (!result.has_value())
-    throw std::runtime_error(what + ": " + foxglove::strerror(result.error()));
+    throw runtime_error(what + ": " + foxglove::strerror(result.error()));
   return std::move(result.value());
 }
 
 template <typename Channel>
-Channel open_channel(const std::string& topic) {
+static Channel open_channel(const string& topic) {
   return unwrap(Channel::create(topic), "cannot create " + topic);
 }
 
 // Opens the channel only when there is no topic prefix.
 template <typename Channel>
-std::optional<Channel> open_if_plain(bool plain, const std::string& topic) {
-  if (!plain) return std::nullopt;
+static optional<Channel> open_if_plain(bool plain, const string& topic) {
+  if (!plain) return nullopt;
   return open_channel<Channel>(topic);
 }
 
-}  // namespace
-
 void Subscriptions::record() {
-  const std::scoped_lock lock(mutex_);
+  const scoped_lock lock(mutex_);
   ++count_;
   cv_.notify_all();
 }
 
-bool Subscriptions::wait_until(std::size_t count, Milliseconds timeout) {
-  std::unique_lock lock(mutex_);
+bool Subscriptions::wait_until(size_t count, Milliseconds timeout) {
+  unique_lock lock(mutex_);
   return cv_.wait_for(lock, timeout, [this, count] { return count_ >= count; });
 }
 
 // The sinks every channel logs to, plus the channels. Both sinks share the
 // default context, so one log() call reaches the viewer and the file.
 struct Scene::Sinks {
-  explicit Sinks(const std::string& topic_prefix);
+  explicit Sinks(const string& topic_prefix);
   Subscriptions subscriptions;
-  std::optional<foxglove::WebSocketServer> server;
-  std::optional<foxglove::McapWriter> writer;
-  std::optional<fg::PointCloudChannel> points;
-  std::optional<fg::FrameTransformChannel> transform;
+  optional<foxglove::WebSocketServer> server;
+  optional<foxglove::McapWriter> writer;
+  optional<fg::PointCloudChannel> points;
+  optional<fg::FrameTransformChannel> transform;
   fg::SceneUpdateChannel scene;
 };
 
 // The unprefixed arm carries the points and the ego transform; a prefixed arm
 // carries only its scene. Points and transform are
 // opened first, in the order the channels have always been created.
-Scene::Sinks::Sinks(const std::string& topic_prefix)
+Scene::Sinks::Sinks(const string& topic_prefix)
     : points(open_if_plain<fg::PointCloudChannel>(topic_prefix.empty(),
                                                   "/points")),
       transform(open_if_plain<fg::FrameTransformChannel>(topic_prefix.empty(),
                                                          "/tf")),
       scene(open_channel<fg::SceneUpdateChannel>(topic_prefix + "/scene")) {}
 
-bool Scene::wait_for_subscriptions(std::size_t count, Milliseconds timeout) {
+bool Scene::wait_for_subscriptions(size_t count, Milliseconds timeout) {
   if (count == 0) return true;
   if (!sinks_) return false;
   return sinks_->subscriptions.wait_until(count, timeout);
 }
 
 Scene::Scene(const SceneOptions& options)
-    : sinks_(std::make_unique<Sinks>(options.topic_prefix)) {
+    : sinks_(make_unique<Sinks>(options.topic_prefix)) {
   if (options.live_port != 0) {
     foxglove::WebSocketServerOptions server_options;
     server_options.name = "tracker";
     server_options.port = options.live_port;
     server_options.callbacks.onSubscribe =
         [&subs = sinks_->subscriptions](
-            std::uint64_t /*channel_id*/,
+            uint64_t /*channel_id*/,
             const foxglove::ClientMetadata& /*client*/) { subs.record(); };
     sinks_->server =
         unwrap(foxglove::WebSocketServer::create(std::move(server_options)),
@@ -253,7 +249,7 @@ void Scene::close() {
   sinks_.reset();
 }
 
-void Scene::publish(const Frame& frame, const std::vector<Track>& tracks) {
+void Scene::publish(const Frame& frame, const vector<Track>& tracks) {
   const Eigen::Matrix3d rotation = frame.vehicle_to_world.topLeftCorner<3, 3>();
   const Eigen::Vector3d translation =
       frame.vehicle_to_world.topRightCorner<3, 1>();
@@ -262,7 +258,7 @@ void Scene::publish(const Frame& frame, const std::vector<Track>& tracks) {
     has_origin_ = true;
   }
   const fg::Timestamp stamp = to_timestamp(frame.capture_time_micros);
-  const std::uint64_t log_time = to_nanoseconds(frame.capture_time_micros);
+  const uint64_t log_time = to_nanoseconds(frame.capture_time_micros);
   const Eigen::Vector3d ego_position = translation - origin_;
   const Eigen::Vector2d origin_xy = origin_.head<2>();
   const double ego_yaw = vehicle_yaw(frame.vehicle_to_world);
@@ -292,15 +288,14 @@ void Scene::publish(const Frame& frame, const std::vector<Track>& tracks) {
     cloud.pose = pose_at(Eigen::Vector3d::Zero(), 0.0);
     cloud.point_stride = kPointStrideBytes;
     cloud.fields = point_fields();
-    packed_points_.resize(static_cast<std::size_t>(point_count) * 4);
+    packed_points_.resize(static_cast<size_t>(point_count) * 4);
     PackedPoints scene_points(packed_points_.data(), 3, point_count);
     scene_points = (rotation.cast<float>() * local_points).colwise() + shift;
     for (Eigen::Index index = 0; index < point_count; ++index) {
-      const std::uint32_t color = height_color(scene_points(2, index));
-      packed_points_[index * 4 + 3] = std::bit_cast<float>(color);
+      const uint32_t color = height_color(scene_points(2, index));
+      packed_points_[index * 4 + 3] = bit_cast<float>(color);
     }
-    const std::span<const std::byte> bytes =
-        std::as_bytes(std::span(packed_points_));
+    const span<const byte> bytes = as_bytes(span(packed_points_));
     cloud.data.assign(bytes.begin(), bytes.end());
     check(sinks_->points->log(cloud, log_time), "cannot log point cloud");
   }
@@ -315,7 +310,7 @@ void Scene::publish(const Frame& frame, const std::vector<Track>& tracks) {
   ego_cube.size = kEgoSize;
   ego_cube.color = kEgoColor;
 
-  std::vector<std::uint64_t> current_track_ids;
+  vector<uint64_t> current_track_ids;
   current_track_ids.reserve(tracks.size());
   for (const Track& track : tracks) {
     current_track_ids.push_back(track.track_id);
@@ -327,7 +322,7 @@ void Scene::publish(const Frame& frame, const std::vector<Track>& tracks) {
     fg::SceneEntity& entity = update.entities.emplace_back();
     entity.timestamp = stamp;
     entity.frame_id = "world";
-    entity.id = std::to_string(track.track_id);
+    entity.id = to_string(track.track_id);
 
     fg::CubePrimitive& cube = entity.cubes.emplace_back();
     cube.pose = pose_at(center, track.state.yaw());
@@ -343,8 +338,7 @@ void Scene::publish(const Frame& frame, const std::vector<Track>& tracks) {
     entity.lines.push_back(line(LineType::LINE_STRIP, color, std::move(trail)));
 
     TrackState path_state = track.state;
-    const std::int64_t horizon =
-        path_state.time_micros + kForecastHorizonMicros;
+    const int64_t horizon = path_state.time_micros + kForecastHorizonMicros;
     Points path;
     while (path_state.time_micros < horizon) {
       MotionFilter::advance(path_state,
@@ -360,21 +354,20 @@ void Scene::publish(const Frame& frame, const std::vector<Track>& tracks) {
     label.font_size = kLabelFontSize;
     label.scale_invariant = true;
     label.color = color;
-    label.text = std::to_string(track.track_id);
+    label.text = to_string(track.track_id);
   }
 
   // A track drawn last frame and absent now is deleted, or the viewer keeps
   // drawing it.
-  for (const std::uint64_t previous_id : drawn_track_ids_) {
+  for (const uint64_t previous_id : drawn_track_ids_) {
     const bool still_drawn =
-        std::ranges::find(current_track_ids, previous_id) !=
-        current_track_ids.end();
+        ranges::find(current_track_ids, previous_id) != current_track_ids.end();
     if (still_drawn) continue;
     fg::SceneEntityDeletion& deletion = update.deletions.emplace_back();
     deletion.timestamp = stamp;
     deletion.type =
         fg::SceneEntityDeletion::SceneEntityDeletionType::MATCHING_ID;
-    deletion.id = std::to_string(previous_id);
+    deletion.id = to_string(previous_id);
   }
   drawn_track_ids_ = std::move(current_track_ids);
   check(sinks_->scene.log(update, log_time), "cannot log scene");

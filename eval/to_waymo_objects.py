@@ -47,8 +47,8 @@ def build_ground_truth_objects(parquet_root, segment_name):
 
 
 def build_prediction_objects(tracks_path, segment_name):
-    """Returns an Objects proto of the CSV export's rows; the score is fixed at
-    1.0 and the object id is the track id as a string."""
+    """Returns an Objects proto of the CSV export's rows; the score is the
+    track's own and the object id is the track id as a string."""
     tracks_table = pd.read_csv(tracks_path)
 
     objects = metrics_pb2.Objects()
@@ -58,7 +58,7 @@ def build_prediction_objects(tracks_path, segment_name):
         waymo_object.frame_timestamp_micros = (row.frame_timestamp_micros)
         waymo_object.object.id = str(row.track_id)
         waymo_object.object.type = row.object_class
-        waymo_object.score = 1.0
+        waymo_object.score = row.score
         waymo_object.object.box.center_x = row.center_x
         waymo_object.object.box.center_y = row.center_y
         waymo_object.object.box.center_z = row.center_z
