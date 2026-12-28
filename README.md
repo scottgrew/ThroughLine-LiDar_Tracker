@@ -2,7 +2,7 @@
 
 A C++ lidar tracker for the Waymo Open Dataset. The input is a detector's 3D boxes for cars, pedestrians and cyclists. The output is a track for each object: one ID across scans, a speed, and a predicted path for the next 3 seconds.
 
-![Tracking on Waymo lidar](docs/media/turn.gif)
+![Tracking on Waymo lidar](docs/media/street.gif)
 
 ## Results
 
